@@ -110,7 +110,7 @@ per_rule_ignores.DEP001 = [
   "resources",
   "gpx_pipeline",
   "sentiero_italia_firestore",
-  "sentiero_italia_wfs"
+  "sentiero_italia_wfs",
 ]
 # Dependencies not directly imported (test deps, implicit runtime deps like uvicorn/multipart)
 per_rule_ignores.DEP002 = [
@@ -120,7 +120,7 @@ per_rule_ignores.DEP002 = [
   "pytest-xdist",
   "uvicorn",
   "httpx2",
-  "python-multipart"
+  "python-multipart",
 ]
 # numpy is a transitive dependency used via rdp for coordinate simplification
 per_rule_ignores.DEP003 = [ "numpy" ]
