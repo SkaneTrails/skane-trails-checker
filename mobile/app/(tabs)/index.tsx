@@ -1,7 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Platform, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddSpotForm } from '@/components/AddSpotForm';
 import { FloatingButton } from '@/components/FloatingButton';
@@ -21,6 +29,7 @@ import { TrackingOverlay } from '@/components/TrackingOverlay';
 import { TrailCard } from '@/components/TrailCard';
 import { TrailListDrawer } from '@/components/TrailListDrawer';
 import { UnifiedMap } from '@/components/UnifiedMap';
+import { forceReload } from '@/lib/force-reload';
 import {
   useCreateForagingSpot,
   useCreateForagingType,
@@ -36,14 +45,13 @@ import {
 } from '@/lib/hooks';
 import { useCurrentUser } from '@/lib/hooks/use-hike-groups';
 import { useTranslation } from '@/lib/i18n';
-import { forceReload } from '@/lib/force-reload';
 import { getCurrentPosition } from '@/lib/location';
-import { type MapLayers, useMapLayers } from '@/lib/map-layers';
 import {
   CONTROL_SIZE,
   SPINNER_RIGHT_WITH_COMPASS,
   SPINNER_RIGHT_WITHOUT_COMPASS,
 } from '@/lib/map-controls';
+import { type MapLayers, useMapLayers } from '@/lib/map-layers';
 import {
   calculateCornersForImage,
   isPointInCorners,
@@ -80,6 +88,7 @@ export default function MapScreen() {
   const { top: safeTop } = useSafeAreaInsets();
   const { enabledPlaceCategories } = useSettings();
   const router = useRouter();
+  const isFocused = useIsFocused();
   const queryClient = useQueryClient();
   const { trailId, editTrail } = useLocalSearchParams<{ trailId?: string; editTrail?: string }>();
   const { data: currentUser } = useCurrentUser();
@@ -97,7 +106,7 @@ export default function MapScreen() {
   // The add-spot form needs the types even when the foraging layer is hidden.
   const { data: types } = useForagingTypes({ enabled: mapLayers.foraging || showAddSpot });
   const { data: places } = usePlaces(undefined, { enabled: mapLayers.places });
-  const { points: recordingPoints } = useTracking();
+  const { points: recordingPoints, status: trackingStatus } = useTracking();
   const updateTrail = useUpdateTrail();
   const deleteTrail = useDeleteTrail();
   const updateSpot = useUpdateForagingSpot();
@@ -336,60 +345,47 @@ export default function MapScreen() {
     setEditingOverlayId(null);
   }, []);
 
-  // Handle map click — dismiss any open card/panel, otherwise tapping an overlay edits it
+  // Backdrops handle dismissal. Only a clear map can open another window.
+  const mapClear =
+    isFocused &&
+    !selected &&
+    !showOverlayManager &&
+    !editingOverlayId &&
+    !showLayers &&
+    !showMenu &&
+    !showAddSpot &&
+    !showTrailDrawer &&
+    !showForagingDrawer &&
+    !showPlacesDrawer &&
+    trackingStatus !== 'stopped';
+  const lightboxVisible = mapClear && lightboxTrailId !== null && lightboxImages.length > 0;
+  const canOpenFromMap = mapClear && !lightboxVisible;
+
+  // A newer panel supersedes a pending photo, even if it closes before the photo loads.
+  useEffect(() => {
+    if (!mapClear) setLightboxTrailId(null);
+  }, [mapClear]);
+
   const handleMapClick = useCallback(
     (lat: number, lng: number) => {
-      if (selected || showOverlayManager) {
-        if (selected) setSelected(null);
-        if (showOverlayManager) setShowOverlayManager(false);
-        return;
-      }
-      if (editingOverlayId) return;
-      // Only start editing from a clean map, not while any panel, menu or drawer is open.
-      if (
-        showLayers ||
-        showMenu ||
-        showAddSpot ||
-        showTrailDrawer ||
-        showForagingDrawer ||
-        showPlacesDrawer ||
-        lightboxTrailId
-      ) {
-        return;
-      }
       const hit = [...visibleOverlays]
         .reverse()
         .find((o) => isPointInCorners([lat, lng], o.corners));
       if (hit) setEditingOverlayId(hit.id);
     },
-    [
-      selected,
-      showOverlayManager,
-      editingOverlayId,
-      showLayers,
-      showMenu,
-      showAddSpot,
-      showTrailDrawer,
-      showForagingDrawer,
-      showPlacesDrawer,
-      lightboxTrailId,
-      visibleOverlays,
-    ],
+    [visibleOverlays],
   );
 
   // Long-press on map → open add foraging spot form with pre-filled coordinates
   const handleLongPress = useCallback(
     (lat: number, lng: number) => {
-      if (editingOverlayId) return; // Ignore during overlay alignment
-      setSelected(null);
-      setShowOverlayManager(false);
       setLongPressCoords({ lat, lng });
       setSpotLocationError(false);
       createSpot.reset();
       createType.reset();
       setShowAddSpot(true);
     },
-    [editingOverlayId, createSpot, createType],
+    [createSpot, createType],
   );
 
   const handleAddSpot = useCallback(
@@ -433,7 +429,7 @@ export default function MapScreen() {
   const selectedTrailId = selected?.type === 'trail' ? selected.data.trail_id : null;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} pointerEvents={isFocused ? 'auto' : 'none'}>
       <UnifiedMap
         trails={trails ?? []}
         foragingSpots={spots ?? []}
@@ -446,13 +442,13 @@ export default function MapScreen() {
         imagePins={imagePins}
         imageOverlays={visibleOverlays}
         editingOverlayId={editingOverlayId}
-        onTrailSelect={handleTrailSelect}
-        onSpotSelect={handleSpotSelect}
-        onPlaceSelect={handlePlaceSelect}
-        onImagePinSelect={handleImagePinSelect}
+        onTrailSelect={canOpenFromMap ? handleTrailSelect : undefined}
+        onSpotSelect={canOpenFromMap ? handleSpotSelect : undefined}
+        onPlaceSelect={canOpenFromMap ? handlePlaceSelect : undefined}
+        onImagePinSelect={canOpenFromMap ? handleImagePinSelect : undefined}
         onOverlayCornersChange={handleOverlayCornersChange}
-        onMapClick={handleMapClick}
-        onLongPress={handleLongPress}
+        onMapClick={canOpenFromMap ? handleMapClick : undefined}
+        onLongPress={canOpenFromMap ? handleLongPress : undefined}
         onBoundsChange={setMapBounds}
       />
 
@@ -461,7 +457,7 @@ export default function MapScreen() {
       {/* Fullscreen image viewer (opened by tapping a map photo bubble) */}
       <ImageLightbox
         images={lightboxImages}
-        visible={lightboxTrailId !== null && lightboxImages.length > 0}
+        visible={lightboxVisible}
         onClose={() => setLightboxTrailId(null)}
       />
 
@@ -471,7 +467,13 @@ export default function MapScreen() {
       </View>
 
       {/* Hamburger menu (top-right) */}
-      <View style={[styles.menuContainer, { top: spacing.lg + safeTop }]}>
+      <View
+        style={
+          showMenu
+            ? [styles.menuOverlay, styles.openMenu, { paddingTop: spacing.lg + safeTop }]
+            : [styles.menuContainer, { top: spacing.lg + safeTop }]
+        }
+      >
         <HamburgerMenu
           isOpen={showMenu}
           onToggle={() => setShowMenu((v) => !v)}
@@ -519,8 +521,15 @@ export default function MapScreen() {
 
       {/* Layer toggle panel */}
       {showLayers && (
-        <View style={[styles.layerPanel, { top: spacing.lg + 48 + safeTop }]}>
-          <LayerToggle layers={layerList} onToggle={handleToggleLayer} />
+        <View style={styles.menuOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowLayers(false)}
+            accessibilityLabel={t('common.close')}
+          />
+          <View style={[styles.layerPanel, { top: spacing.lg + 48 + safeTop }]}>
+            <LayerToggle layers={layerList} onToggle={handleToggleLayer} />
+          </View>
         </View>
       )}
 
@@ -542,7 +551,7 @@ export default function MapScreen() {
       )}
 
       {/* Floating card for selected item */}
-      <FloatingCardOverlay isOpen={!!selected}>
+      <FloatingCardOverlay isOpen={!!selected} onClose={() => setSelected(null)}>
         {selected?.type === 'trail' && (
           <TrailCard
             trail={selected.data}
@@ -570,7 +579,7 @@ export default function MapScreen() {
       </FloatingCardOverlay>
 
       {/* Add foraging spot form (triggered by long-press on map) */}
-      <FloatingCardOverlay isOpen={showAddSpot}>
+      <FloatingCardOverlay isOpen={showAddSpot} onClose={handleCancelAddSpot}>
         {showAddSpot && (
           <AddSpotForm
             types={types ?? []}
@@ -588,7 +597,7 @@ export default function MapScreen() {
 
       {/* Overlay manager panel */}
       {showOverlayManager && (
-        <FloatingCardOverlay isOpen>
+        <FloatingCardOverlay isOpen onClose={() => setShowOverlayManager(false)}>
           <OverlayManager
             overlays={overlays}
             onAddOverlay={handleAddOverlay}
@@ -652,15 +661,20 @@ const styles = StyleSheet.create({
   },
   menuContainer: {
     position: 'absolute',
-    top: spacing.lg,
     right: spacing.lg,
     zIndex: 1000,
   },
+  menuOverlay: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 1100,
+  },
+  openMenu: {
+    alignItems: 'flex-end',
+    paddingRight: spacing.lg,
+  },
   layerPanel: {
     position: 'absolute',
-    top: spacing.lg + 48,
     left: spacing.lg,
-    zIndex: 900,
   },
   spinner: {
     position: 'absolute',

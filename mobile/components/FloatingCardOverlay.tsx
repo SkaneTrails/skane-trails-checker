@@ -1,25 +1,31 @@
 /**
  * Floating card overlay for map selections.
  *
- * Renders a card over the map without blocking map interactions.
- * The card itself captures events; the surrounding area passes
- * events through to the map via pointerEvents="box-none".
+ * A sibling backdrop consumes outside taps without catching taps inside the card.
  */
 
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useTranslation } from '@/lib/i18n';
 import { spacing } from '@/lib/theme';
 
 interface FloatingCardOverlayProps {
   isOpen: boolean;
+  onClose: () => void;
   children: ReactNode;
 }
 
-export const FloatingCardOverlay = ({ isOpen, children }: FloatingCardOverlayProps) => {
+export const FloatingCardOverlay = ({ isOpen, onClose, children }: FloatingCardOverlayProps) => {
+  const { t } = useTranslation();
   if (!isOpen) return null;
 
   return (
-    <View style={styles.container} pointerEvents="box-none">
+    <View style={styles.container}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onClose}
+        accessibilityLabel={t('common.close')}
+      />
       {children}
     </View>
   );
@@ -32,7 +38,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    zIndex: 1000,
+    zIndex: 1200,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: spacing.xxl,

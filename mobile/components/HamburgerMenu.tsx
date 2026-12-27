@@ -137,13 +137,7 @@ export function HamburgerMenu({
             accessibilityLabel={t('map.closeMenu')}
           />
 
-          <View
-            style={[
-              styles.dropdown,
-              glassCard(colors.glass),
-              shadows.elevated,
-            ]}
-          >
+          <View style={[styles.dropdown, glassCard(colors.glass), shadows.elevated]}>
             {items.map((item, index) => (
               <Pressable
                 key={item.key}
@@ -190,14 +184,13 @@ export function HamburgerMenu({
 
 const styles = StyleSheet.create({
   menuButton: {
+    zIndex: 1,
     padding: spacing.sm + 2,
     borderRadius: borderRadius.full,
   },
   dropdown: {
-    position: 'absolute',
-    top: spacing.lg + 44,
-    right: spacing.lg,
-    zIndex: 1001,
+    marginTop: spacing.lg + 2,
+    marginRight: spacing.lg,
     minWidth: 220,
   },
   menuItem: {
