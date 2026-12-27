@@ -73,9 +73,10 @@ Pressable.displayName = 'Pressable';
 export const TextInput = React.forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement> & { onChangeText?: (text: string) => void }
->(({ onChangeText, ...props }, ref) =>
+>(({ onChangeText, style, ...props }, ref) =>
   React.createElement('input', {
     ...props,
+    style: flattenStyle(style),
     onChange: onChangeText
       ? (e: React.ChangeEvent<HTMLInputElement>) => onChangeText(e.target.value)
       : undefined,
@@ -85,7 +86,7 @@ export const TextInput = React.forwardRef<
 TextInput.displayName = 'TextInput';
 
 export const ScrollView = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  (props, ref) => React.createElement('div', { ...props, ref }),
+  ({ style, ...props }, ref) => React.createElement('div', { ...props, style: flattenStyle(style), ref }),
 );
 ScrollView.displayName = 'ScrollView';
 
