@@ -346,8 +346,7 @@ export default function MapScreen() {
   }, []);
 
   // Backdrops handle dismissal. Only a clear map can open another window.
-  const lightboxVisible = lightboxTrailId !== null && lightboxImages.length > 0;
-  const canOpenFromMap =
+  const mapClear =
     isFocused &&
     !selected &&
     !showOverlayManager &&
@@ -358,8 +357,14 @@ export default function MapScreen() {
     !showTrailDrawer &&
     !showForagingDrawer &&
     !showPlacesDrawer &&
-    !lightboxVisible &&
     trackingStatus !== 'stopped';
+  const lightboxVisible = mapClear && lightboxTrailId !== null && lightboxImages.length > 0;
+  const canOpenFromMap = mapClear && !lightboxVisible;
+
+  // A newer panel supersedes a pending photo, even if it closes before the photo loads.
+  useEffect(() => {
+    if (!mapClear) setLightboxTrailId(null);
+  }, [mapClear]);
 
   const handleMapClick = useCallback(
     (lat: number, lng: number) => {

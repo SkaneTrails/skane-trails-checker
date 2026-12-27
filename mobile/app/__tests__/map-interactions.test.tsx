@@ -1,11 +1,19 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
+import { Text } from 'react-native';
 import MapScreen from '@/app/(tabs)/index';
 import type { UnifiedMap } from '@/components/UnifiedMap';
 import { defaultThemeId, getTheme, ThemeProvider } from '@/lib/theme';
 import { createQueryWrapper } from '@/test/helpers';
 
 let focused = true;
+let photoReady = false;
+
+beforeEach(() => {
+  focused = true;
+  photoReady = false;
+});
+
 vi.mock('expo-router', () => ({
   useIsFocused: () => focused,
   useLocalSearchParams: () => ({}),
@@ -31,7 +39,9 @@ vi.mock('@/lib/hooks', () => ({
   usePlaces: () => ({}),
   usePlaceCategories: () => ({}),
   useImagePins: () => ({}),
-  useTrailImages: () => ({}),
+  useTrailImages: (id: string) => ({
+    data: id && photoReady ? { images: [{ image_data: 'abc' }] } : undefined,
+  }),
   useUpdateTrail: () => ({}),
   useDeleteTrail: () => ({}),
   useUpdateForagingSpot: () => ({}),
@@ -43,18 +53,27 @@ vi.mock('@/components/TrackingOverlay', () => ({ TrackingOverlay: () => null }))
 vi.mock('@/components/TrailCard', () => ({ TrailCard: () => null }));
 vi.mock('@/components/TrailListDrawer', () => ({ TrailListDrawer: () => null }));
 vi.mock('@/components/OverlayManager', () => ({ OverlayManager: () => null }));
-vi.mock('@/components/AddSpotForm', () => ({ AddSpotForm: () => <div>Add spot</div> }));
+vi.mock('@/components/AddSpotForm', () => ({ AddSpotForm: () => <Text>Add spot</Text> }));
 vi.mock('@/components/UnifiedMap', () => ({
-  UnifiedMap: ({ onLongPress, onPlaceSelect }: ComponentProps<typeof UnifiedMap>) => (
-    <button
-      type="button"
-      onContextMenu={() => onLongPress?.(55, 13)}
-      onClick={() =>
-        onPlaceSelect?.({ place_id: '1', name: 'Lake', lat: 55, lng: 13, categories: [] })
-      }
-    >
-      Map
-    </button>
+  UnifiedMap: ({
+    onLongPress,
+    onPlaceSelect,
+    onImagePinSelect,
+  }: ComponentProps<typeof UnifiedMap>) => (
+    <>
+      <button
+        type="button"
+        onContextMenu={() => onLongPress?.(55, 13)}
+        onClick={() =>
+          onPlaceSelect?.({ place_id: '1', name: 'Lake', lat: 55, lng: 13, categories: [] })
+        }
+      >
+        <Text>Map</Text>
+      </button>
+      <button type="button" onClick={() => onImagePinSelect?.('trail-1')}>
+        <Text>Photo pin</Text>
+      </button>
+    </>
   ),
 }));
 
@@ -63,6 +82,23 @@ const mapScreen = () => (
     <MapScreen />
   </ThemeProvider>
 );
+
+it('drops a delayed photo when another card opens, even after the card closes', () => {
+  const { rerender } = render(mapScreen(), { wrapper: createQueryWrapper() });
+  const pin = screen.getByText('Photo pin');
+  fireEvent.click(pin);
+  fireEvent.click(screen.getByText('Map'));
+  expect(screen.getByText('Lake')).toBeDefined();
+
+  photoReady = true;
+  rerender(mapScreen());
+  expect(screen.queryByLabelText('trailImages.viewImage')).toBeNull();
+  fireEvent.click(screen.getByLabelText('common.close'));
+  expect(screen.queryByLabelText('trailImages.viewImage')).toBeNull();
+
+  fireEvent.click(pin);
+  expect(screen.getByLabelText('trailImages.viewImage')).toBeDefined();
+});
 
 it.each([
   ['map.menu', 'map.closeMenu'],
