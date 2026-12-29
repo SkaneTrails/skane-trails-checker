@@ -562,7 +562,8 @@ testing** track (invited testers only). EAS stores the signing keystore in the
 cloud, so no keystore is kept in the repo.
 
 **Triggers:** pushing a version tag (`v*`, e.g. `git tag v1.0.1 && git push origin v1.0.1`)
-or a manual run from the Actions tab. The Android `versionCode` is auto-incremented
+or a manual run from the Actions tab. A tag sets the app version shown in Settings and Google Play
+(`v1.0.5` becomes `1.0.5`); a manual run keeps the version in `mobile/app.json`. The Android `versionCode` is auto-incremented
 by EAS (`appVersionSource: "remote"` + `autoIncrement: true` in `mobile/eas.json`).
 
 **What is automated and what is not:**

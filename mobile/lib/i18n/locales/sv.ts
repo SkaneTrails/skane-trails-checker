@@ -270,6 +270,7 @@ const sv: Translations = {
     onlyTheme: 'Enda tillgängliga temat just nu',
     groupSettings: 'Gruppinställningar',
     account: 'Konto',
+    version: 'Version {{version}}',
     signOut: 'Logga ut',
     trailColors: 'Ledfärger',
     defaultPlannedColor: 'Standardfärg planerad',

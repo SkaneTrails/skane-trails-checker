@@ -2,6 +2,7 @@
  * Settings screen — hike group, language, and theme management.
  */
 
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -259,6 +260,13 @@ export default function SettingsScreen() {
         <ContentCard>
           <Button title={t('settings.signOut')} variant="secondary" onPress={signOut} />
         </ContentCard>
+
+        {/* Only release builds get their version from the tag, so web would always show the placeholder. */}
+        {!isWeb && (
+          <Text style={[styles.hint, { color: colors.text.muted }]}>
+            {t('settings.version', { version: Constants.expoConfig?.version ?? '' })}
+          </Text>
+        )}
         </ScrollView>
       </View>
     </View>
