@@ -6,6 +6,7 @@
  * Fully free — no API key or billing required.
  */
 
+import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import {
   Camera,
   type CameraRef,
@@ -14,19 +15,26 @@ import {
   Layer,
   Map,
   Marker,
-  UserLocation,
+  NativeUserLocation,
 } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   Image,
   type LayoutChangeEvent,
+  Linking,
   PanResponder,
+  Pressable,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { foragingColorMap } from '@/lib/foraging-colors';
 import type { Point } from '@/lib/homography';
+import { useTranslation } from '@/lib/i18n';
+import { getCurrentPosition } from '@/lib/location';
+import { LocationError } from '@/lib/location/types';
 import { requestForegroundPermission } from '@/lib/location-permissions';
 import { COMPASS_RIGHT, CONTROL_SIZE, NATIVE_COMPASS_SIZE } from '@/lib/map-controls';
 import type { GeoCoord, MapOverlay } from '@/lib/map-overlays';
@@ -40,6 +48,7 @@ import {
   rotationHandlePoint,
 } from '@/lib/overlay-transform';
 import { spacing, useTheme } from '@/lib/theme';
+import { glassPill } from '@/lib/theme/styles';
 import type { TrackingPoint } from '@/lib/track-to-trail';
 import type { ForagingSpot, ForagingType, ImagePin, Place, Trail } from '@/lib/types';
 
@@ -79,6 +88,8 @@ const DEFAULT_CENTER: [number, number] = [13.4, 55.95];
 const DEFAULT_ZOOM = 7;
 const PLACES_MIN_ZOOM = 13;
 const IMAGE_PINS_MIN_ZOOM = 11;
+const SPOT_ICONS_MIN_ZOOM = 11;
+const LOCATE_ZOOM = 15;
 const RECORDING_COLOR = '#ef4444';
 
 /** OpenStreetMap raster tiles — free, no API key required. */
@@ -158,6 +169,38 @@ export function UnifiedMap({
       .catch(() => setLocationGranted(false));
   }, []);
 
+  const { t } = useTranslation();
+  const handleCenterOnUser = async () => {
+    try {
+      const { lat, lng } = await getCurrentPosition();
+      setLocationGranted(true);
+      cameraRef.current?.flyTo({
+        center: [lng, lat],
+        zoom: Math.max(currentZoom, LOCATE_ZOOM),
+        duration: 1000,
+      });
+    } catch (error) {
+      if (!(error instanceof LocationError) || error.reason !== 'permission_denied') {
+        Alert.alert(t('addSpot.locationFailed'));
+        return;
+      }
+      Alert.alert(t('permissions.locationRequired'), t('permissions.openSettings'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('permissions.settings'),
+          onPress: () => void Linking.openSettings().catch(() => {}),
+        },
+      ]);
+    }
+  };
+
+  // Spots are dots when zoomed out, and show their type's emoji when zoomed in.
+  const showSpotIcons = currentZoom >= SPOT_ICONS_MIN_ZOOM;
+  const spotIcons = useMemo(
+    () => new globalThis.Map(foragingTypes.map((type) => [type.name, type.icon])),
+    [foragingTypes],
+  );
+
   // Viewport geometry needed to convert pixel drags into geo coordinates
   // when editing an overlay's corner/rotation handles.
   const [viewBounds, setViewBounds] = useState<{
@@ -167,7 +210,6 @@ export function UnifiedMap({
     west: number;
   } | null>(null);
   const [mapSize, setMapSize] = useState<{ width: number; height: number } | null>(null);
-
 
   // Handle drags are converted with an axis-aligned view box, which only holds north-up and flat.
   const isEditingOverlay = editingOverlayId != null;
@@ -215,19 +257,21 @@ export function UnifiedMap({
     const colorMap = foragingColorMap(foragingTypes);
     return {
       type: 'FeatureCollection',
-      features: foragingSpots.map((spot) => ({
-        type: 'Feature' as const,
-        properties: {
-          id: spot.id,
-          color: colorMap.get(spot.type) ?? colors.text.muted,
-        },
-        geometry: {
-          type: 'Point' as const,
-          coordinates: [spot.lng, spot.lat],
-        },
-      })),
+      features: foragingSpots
+        .filter((spot) => !showSpotIcons || !spotIcons.get(spot.type))
+        .map((spot) => ({
+          type: 'Feature' as const,
+          properties: {
+            id: spot.id,
+            color: colorMap.get(spot.type) ?? colors.text.muted,
+          },
+          geometry: {
+            type: 'Point' as const,
+            coordinates: [spot.lng, spot.lat],
+          },
+        })),
     };
-  }, [foragingSpots, foragingTypes, layers.foraging, colors.text.muted]);
+  }, [foragingSpots, foragingTypes, layers.foraging, colors.text.muted, showSpotIcons, spotIcons]);
 
   const placesGeoJSON = useMemo<GeoJSON.FeatureCollection>(
     () =>
@@ -307,10 +351,7 @@ export function UnifiedMap({
           }}
         />
 
-        {locationGranted && (
-          // @ts-expect-error — MapLibre UserLocation prop types incomplete
-          <UserLocation visible />
-        )}
+        {locationGranted && <NativeUserLocation mode="heading" />}
 
         {/* Image overlays — rendered below trails so trails are visible on top */}
         {imageOverlays.map((overlay) => (
@@ -452,6 +493,29 @@ export function UnifiedMap({
           />
         </GeoJSONSource>
 
+        {/* shortcut: one native view per spot, cluster or cull to the viewport if hundreds lag */}
+        {layers.foraging &&
+          showSpotIcons &&
+          foragingSpots.map((spot) => {
+            const icon = spotIcons.get(spot.type);
+            if (!icon) return null;
+            return (
+              <Marker
+                key={spot.id}
+                lngLat={[spot.lng, spot.lat]}
+                onPress={() => onSpotSelect?.(spot)}
+              >
+                <View
+                  style={styles.spotBadge}
+                  accessibilityRole="button"
+                  accessibilityLabel={spot.type}
+                >
+                  <Text style={styles.spotBadgeIcon}>{icon}</Text>
+                </View>
+              </Marker>
+            );
+          })}
+
         {/* Places */}
         <GeoJSONSource
           id="places"
@@ -525,6 +589,20 @@ export function UnifiedMap({
           </GeoJSONSource>
         )}
       </Map>
+
+      {/* Below the menu button, clear of the recording controls at the bottom. */}
+      <Pressable
+        onPress={() => void handleCenterOnUser()}
+        accessibilityRole="button"
+        accessibilityLabel={t('map.centerOnMe')}
+        style={[
+          styles.locateButton,
+          glassPill(colors.glass),
+          { top: spacing.lg + safeTop + CONTROL_SIZE + spacing.sm },
+        ]}
+      >
+        <MaterialIcons name="my-location" size={22} color={colors.text.primary} />
+      </Pressable>
     </View>
   );
 }
@@ -671,6 +749,23 @@ const styles = StyleSheet.create({
   },
   map: {
     flex: 1,
+  },
+  locateButton: {
+    position: 'absolute',
+    right: spacing.lg,
+    width: CONTROL_SIZE,
+    height: CONTROL_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spotBadge: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spotBadgeIcon: {
+    fontSize: 22,
   },
   photoBubble: {
     width: 40,

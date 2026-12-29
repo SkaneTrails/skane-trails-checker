@@ -115,6 +115,7 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, '.'),
       'react-native': path.resolve(__dirname, 'test/react-native-mock.tsx'),
+      'react-native-svg': path.resolve(__dirname, 'test/react-native-svg-mock.tsx'),
     },
   },
 });
