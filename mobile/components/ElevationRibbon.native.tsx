@@ -1,3 +1,4 @@
+import '@/lib/polyfills/finalization-registry';
 import { Canvas, useThree } from '@react-three/fiber/native';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -5,6 +6,7 @@ import type { Coordinate } from '@/lib/types';
 import { useSettings } from '@/lib/settings-context';
 import { buildRibbonGeometry } from './elevation-ribbon-geometry';
 import type { RibbonGeometryData } from './elevation-ribbon-geometry';
+import { RenderGuard } from './RenderGuard';
 import * as THREE from 'three';
 
 // Suppress THREE.Clock deprecation warning until @react-three/fiber migrates to THREE.Timer
@@ -152,18 +154,20 @@ export function ElevationRibbon({ coordinates, height = 200, width }: ElevationR
       style={[styles.container, { height }]}
       onLayout={!width ? (e) => setMeasuredWidth(e.nativeEvent.layout.width) : undefined}
     >
-      <Canvas
-        orthographic
-        gl={{ alpha: true }}
-        camera={{ near: 0.1, far: 10000 }}
-        onCreated={({ gl }) => {
-          gl.setClearColor(0x000000, 0);
-        }}
-      >
-        <CameraController data={data} containerWidth={containerWidth} containerHeight={height} />
-        <RibbonMesh data={data} primaryColor="#1E7950" invertGradient={invertGradient} />
-        <TrailLine data={data} atRidge={invertGradient} />
-      </Canvas>
+      <RenderGuard>
+        <Canvas
+          orthographic
+          gl={{ alpha: true }}
+          camera={{ near: 0.1, far: 10000 }}
+          onCreated={({ gl }) => {
+            gl.setClearColor(0x000000, 0);
+          }}
+        >
+          <CameraController data={data} containerWidth={containerWidth} containerHeight={height} />
+          <RibbonMesh data={data} primaryColor="#1E7950" invertGradient={invertGradient} />
+          <TrailLine data={data} atRidge={invertGradient} />
+        </Canvas>
+      </RenderGuard>
     </View>
   );
 }

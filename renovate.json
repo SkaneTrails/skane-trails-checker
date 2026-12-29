@@ -201,6 +201,19 @@
       "allowedVersions": "<16.0.0"
     },
     {
+      "description": "3D libraries use engine features Hermes may lack, which CI cannot detect: try on an Android phone before merging. Must stay after the auto-merge rule so it overrides it",
+      "matchFileNames": [
+        "mobile/**"
+      ],
+      "matchPackageNames": [
+        "three",
+        "@types/three",
+        "@react-three/fiber",
+        "expo-gl"
+      ],
+      "automerge": false
+    },
+    {
       "description": "pnpm 11 requires an explicit build-policy migration",
       "matchPackageNames": [
         "pnpm"
