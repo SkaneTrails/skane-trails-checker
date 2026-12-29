@@ -393,6 +393,30 @@ export function UnifiedMap({
           );
         })()}
 
+        {/* Unexplored trails — added first so explored hikes draw on top */}
+        <GeoJSONSource
+          id="unexplored-trails"
+          data={unexploredGeoJSON}
+          onPress={(e) => {
+            const trailId = e.nativeEvent.features?.[0]?.properties?.id;
+            const trail = trails.find((t) => t.trail_id === trailId);
+            if (trail) onTrailSelect?.(trail);
+          }}
+        >
+          <Layer
+            id="unexplored-trails-line"
+            type="line"
+            paint={{
+              'line-color': ['get', 'color'],
+              'line-width': 3,
+            }}
+            layout={{
+              'line-cap': 'round',
+              'line-join': 'round',
+            }}
+          />
+        </GeoJSONSource>
+
         {/* Explored trails */}
         <GeoJSONSource
           id="explored-trails"
@@ -409,30 +433,6 @@ export function UnifiedMap({
             paint={{
               'line-color': ['get', 'color'],
               'line-width': 4,
-            }}
-            layout={{
-              'line-cap': 'round',
-              'line-join': 'round',
-            }}
-          />
-        </GeoJSONSource>
-
-        {/* Unexplored trails */}
-        <GeoJSONSource
-          id="unexplored-trails"
-          data={unexploredGeoJSON}
-          onPress={(e) => {
-            const trailId = e.nativeEvent.features?.[0]?.properties?.id;
-            const trail = trails.find((t) => t.trail_id === trailId);
-            if (trail) onTrailSelect?.(trail);
-          }}
-        >
-          <Layer
-            id="unexplored-trails-line"
-            type="line"
-            paint={{
-              'line-color': ['get', 'color'],
-              'line-width': 3,
             }}
             layout={{
               'line-cap': 'round',
