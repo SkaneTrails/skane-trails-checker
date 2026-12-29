@@ -180,7 +180,10 @@ export function UnifiedMap({
         duration: 1000,
       });
     } catch (error) {
-      if (!(error instanceof LocationError) || error.reason !== 'permission_denied') return;
+      if (!(error instanceof LocationError) || error.reason !== 'permission_denied') {
+        Alert.alert(t('addSpot.locationFailed'));
+        return;
+      }
       Alert.alert(t('permissions.locationRequired'), t('permissions.openSettings'), [
         { text: t('common.cancel'), style: 'cancel' },
         {

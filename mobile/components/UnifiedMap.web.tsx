@@ -61,6 +61,7 @@ const DEFAULT_CENTER: [number, number] = [55.95, 13.4];
 const DEFAULT_ZOOM = 9;
 const PLACES_MIN_ZOOM = 12;
 const IMAGE_PINS_MIN_ZOOM = 11;
+const SPOT_ICONS_MIN_ZOOM = 11;
 
 const MAP_DOT_BORDER = '2px solid rgba(255,255,255,0.9)';
 
@@ -111,6 +112,7 @@ export function UnifiedMap({
   const mapRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [showSpotIcons, setShowSpotIcons] = useState(DEFAULT_ZOOM >= SPOT_ICONS_MIN_ZOOM);
   const layerGroupsRef = useRef<{
     trails: L.LayerGroup | null;
     foraging: L.LayerGroup | null;
@@ -231,6 +233,7 @@ export function UnifiedMap({
       });
 
       map.on('zoomend', () => {
+        setShowSpotIcons(map.getZoom() >= SPOT_ICONS_MIN_ZOOM);
         renderPlaces(L, map.getZoom());
         renderImagePins(L, map.getZoom());
       });
@@ -333,7 +336,9 @@ export function UnifiedMap({
       for (const spot of foragingSpots) {
         const spotColor = colorMap.get(spot.type) ?? colorsRef.current.text.muted;
 
-        const emoji = foragingTypes.find((type) => type.name === spot.type)?.icon;
+        const emoji = showSpotIcons
+          ? foragingTypes.find((type) => type.name === spot.type)?.icon
+          : undefined;
         const size = emoji ? iconSize.lg : iconSize.sm;
         const icon = L.divIcon({
           html: emoji ? spotIconElement(emoji, size) : mapDotHtml(spotColor, size),
@@ -349,7 +354,7 @@ export function UnifiedMap({
         });
       }
     });
-  }, [foragingSpots, foragingTypes, layers.foraging, mapReady]);
+  }, [foragingSpots, foragingTypes, layers.foraging, mapReady, showSpotIcons]);
 
   // Render places — extracted so both data changes and zoom events can call it
   function renderPlaces(L: typeof import('leaflet'), zoom: number) {
