@@ -90,6 +90,7 @@ const sv: Translations = {
     images: 'Bilder',
     menu: 'Meny',
     closeMenu: 'Stäng meny',
+    centerOnMe: 'Centrera på min position',
     refreshData: 'Uppdatera all data',
     refreshConfirm:
       'Rensa data som sparats på den här enheten och ladda ner allt igen? Det kan ta en stund med långsam uppkoppling.',
