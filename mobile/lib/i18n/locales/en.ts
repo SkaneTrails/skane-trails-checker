@@ -269,6 +269,7 @@ const en = {
     onlyTheme: 'Currently the only available theme',
     groupSettings: 'Group Settings',
     account: 'Account',
+    version: 'Version {{version}}',
     signOut: 'Sign Out',
     trailColors: 'Trail Colors',
     defaultPlannedColor: 'Default planned color',
